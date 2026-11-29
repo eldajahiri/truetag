@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+/* Tema e TrueTag: brand = gjelbër-tirkiz, ink = blu e errët */
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-brand-50: #effefa;
+  --color-brand-100: #c8fff1;
+  --color-brand-200: #91fee3;
+  --color-brand-300: #52f5d2;
+  --color-brand-400: #1ee0bb;
+  --color-brand-500: #05c4a3;
+  --color-brand-600: #009e86;
+  --color-brand-700: #057e6d;
+  --color-brand-800: #0a6458;
+  --color-brand-900: #0d5249;
+  --color-brand-950: #003330;
+
+  --color-ink-600: #334366;
+  --color-ink-700: #23314f;
+  --color-ink-800: #16223a;
+  --color-ink-900: #0d1628;
+  --color-ink-950: #070d1a;
+
+  --animate-fade-in: fade-in 0.35s ease-out both;
+  --animate-slide-in: slide-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-shake: shake 0.4s ease-in-out;
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes slide-in {
+    from { opacity: 0; transform: translateX(24px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20%, 60% { transform: translateX(-6px); }
+    40%, 80% { transform: translateX(6px); }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    @apply bg-slate-50 font-sans text-ink-900 antialiased;
+  }
+  ::selection {
+    @apply bg-brand-200 text-ink-900;
+  }
+}
+
+@utility bg-grid {
+  background-image:
+    linear-gradient(to right, rgb(255 255 255 / 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(255 255 255 / 0.05) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+@utility card {
+  @apply rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
