@@ -1,0 +1,53 @@
+import mongoose from "mongoose";
+import { CATEGORIES, CONDITIONS, EVENT_TYPES, SEVERITIES, STATUSES } from "../utils/constants.js";
+import { computeStatus } from "../utils/history.js";
+
+// Një ngjarje në historik (servis, aksident, ndërrim pronari...)
+const eventSchema = new mongoose.Schema({
+  type: { type: String, enum: Object.keys(EVENT_TYPES), required: true },
+  at: { type: Date, required: true },
+  location: { type: String, required: true, trim: true, maxlength: 100 },
+  note: { type: String, trim: true, maxlength: 200, default: "" },
+  mileage: { type: Number, min: 0 },
+  severity: { type: String, enum: SEVERITIES },
+  by: { type: String },
+});
+
+const productSchema = new mongoose.Schema(
+  {
+    category: { type: String, enum: Object.keys(CATEGORIES), required: true },
+    brand: { type: String, required: true, trim: true, maxlength: 30 },
+    model: { type: String, required: true, trim: true, maxlength: 40 },
+    year: { type: Number, required: true, min: 1950 },
+    code: { type: String, required: true, unique: true, uppercase: true, trim: true }, // VIN ose numri serik
+    origin: { type: String, required: true, trim: true },
+    condition: { type: String, enum: CONDITIONS, required: true },
+    status: { type: String, enum: STATUSES, default: "registered" },
+    createdBy: { type: String },
+    events: [eventSchema],
+  },
+  { timestamps: true }
+);
+
+productSchema.virtual("name").get(function () {
+  return `${this.brand} ${this.model}`;
+});
+
+// Para çdo ruajtjeje: rendit historikun sipas datës dhe llogarit statusin (zbulon kilometrazhin e manipuluar)
+productSchema.pre("save", function () {
+  this.events.sort((a, b) => a.at - b.at);
+  this.status = computeStatus(this.events.map((e) => e.toObject()));
+});
+
+productSchema.set("toJSON", {
+  virtuals: true,
+  transform(_doc, ret) {
+    ret.id = String(ret._id);
+    delete ret._id;
+    delete ret.__v;
+    ret.events = (ret.events ?? []).map(({ _id, ...e }) => ({ ...e, id: e.id ?? String(_id) }));
+    return ret;
+  },
+});
+
+export default mongoose.model("Product", productSchema);

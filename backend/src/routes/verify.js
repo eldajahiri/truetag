@@ -1,0 +1,15 @@
+import { Router } from "express";
+import { findByCode } from "./products.js";
+
+const router = Router();
+
+// GET /api/verify/:code → publik (pa kyçje), p.sh. kur klienti skanon QR-në.
+// Nuk i tregojmë email-et e përdoruesve që e kanë regjistruar.
+router.get("/:code", async (req, res) => {
+  const product = (await findByCode(req.params.code)).toJSON();
+  delete product.createdBy;
+  product.events = product.events.map(({ by: _by, ...e }) => e);
+  res.json(product);
+});
+
+export default router;
