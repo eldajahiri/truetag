@@ -2,10 +2,24 @@ import { useState } from "react";
 import { Blocks, CheckCircle2, ExternalLink, Link2, Wallet, XCircle, AlertTriangle } from "lucide-react";
 import { Alert, Button } from "./ui";
 import StatusBadge from "./StatusBadge";
-import { connectWallet, explorerAddress, explorerTx, IS_SIMULATED, registerOnChain, verifyOnChain } from "../lib/blockchain";
+import {
+  CHAIN_LABEL,
+  connectWallet,
+  explorerAddress,
+  explorerTx,
+  IS_SIMULATED,
+  registerOnChain,
+  updateStatusOnChain,
+  verifyOnChain,
+} from "../lib/blockchain";
 import { useToast } from "../context/ToastContext";
 import { formatDate, shortAddress } from "../utils/format";
 
+/**
+ * Paneli i blockchain-it:
+ *  - "Verifiko në Polygon" lexon të dhënat nga smart contract-i dhe i krahason me databazën.
+ *  - "Lidh portofolin" + "Regjistro në blockchain" + "Përditëso statusin".
+ */
 export default function BlockchainPanel({ product, allowRegister = true }) {
   const toast = useToast();
   const [checking, setChecking] = useState(false);
@@ -15,6 +29,7 @@ export default function BlockchainPanel({ product, allowRegister = true }) {
   const [connecting, setConnecting] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [txHash, setTxHash] = useState("");
+  const [updating, setUpdating] = useState(false);
 
   async function handleVerify() {
     setChecking(true);
@@ -58,7 +73,24 @@ export default function BlockchainPanel({ product, allowRegister = true }) {
     }
   }
 
-  const matches = result?.exists && result.name === product.name && result.origin === product.origin;
+  async function handleUpdateStatus() {
+    setUpdating(true);
+    setError("");
+    try {
+      const { hash } = await updateStatusOnChain(product, account);
+      setTxHash(hash);
+      toast.success("Statusi u përditësua në blockchain");
+      setResult(await verifyOnChain(product.code));
+    } catch (err) {
+      setError(err.message);
+      toast.error("Përditësimi dështoi", err.message);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
+  const matches =
+    result?.exists && result.name === product.name && result.origin === product.origin;
 
   return (
     <section className="card overflow-hidden">
@@ -70,7 +102,7 @@ export default function BlockchainPanel({ product, allowRegister = true }) {
           </span>
           <div>
             <h2 className="font-bold">Blockchain</h2>
-            <p className="text-xs text-slate-400">Polygon Mainnet{IS_SIMULATED && " · simulim"}</p>
+            <p className="text-xs text-slate-400">{CHAIN_LABEL}</p>
           </div>
         </div>
       </div>
@@ -154,9 +186,20 @@ export default function BlockchainPanel({ product, allowRegister = true }) {
                     <span className="size-2 rounded-full bg-emerald-500" /> {shortAddress(account)}
                   </span>
                 </p>
-                <Button icon={Blocks} loading={registering} disabled={result?.exists} onClick={handleRegister} className="w-full">
+                <Button
+                  icon={Blocks}
+                  loading={registering}
+                  disabled={result?.exists}
+                  onClick={handleRegister}
+                  className="w-full"
+                >
                   {registering ? "Duke pritur konfirmimin…" : result?.exists ? "Tashmë në blockchain" : "Regjistro në blockchain"}
                 </Button>
+                {result?.exists && result.status !== product.status && (
+                  <Button variant="dark" icon={Link2} loading={updating} onClick={handleUpdateStatus} className="w-full">
+                    {updating ? "Duke pritur konfirmimin…" : "Përditëso statusin në blockchain"}
+                  </Button>
+                )}
               </div>
             )}
             {txHash && (

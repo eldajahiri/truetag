@@ -1,25 +1,38 @@
 /**
- * Komunikimi me blockchain (Polygon Mainnet) përmes viem.
+ * Komunikimi me blockchain (Polygon) përmes viem.
+ * Rrjeti zgjidhet te .env: VITE_CHAIN=polygon (Mainnet) ose VITE_CHAIN=amoy (testnet).
  * - Leximi (getProduct) bëhet pa portofol, me publicClient.
- * - Shkrimi (registerProduct) kërkon MetaMask / portofol Web3 dhe paguan gas në POL.
+ * - Shkrimi (registerProduct, updateStatus) kërkon MetaMask dhe paguan gas në POL.
  * Nëse VITE_CONTRACT_ADDRESS është bosh, gjithçka simulohet që demo të punojë.
  */
-import { createPublicClient, createWalletClient, custom, http } from "viem";
-import { polygon } from "viem/chains";
+import { createPublicClient, createWalletClient, custom, http, parseGwei } from "viem";
+import { polygon, polygonAmoy } from "viem/chains";
 import { TRUETAG_ABI, CHAIN_STATUSES } from "./truetagAbi";
-import { CONTRACT_ADDRESS, POLYGON_RPC } from "../config";
+import { CONTRACT_ADDRESS, NETWORK, POLYGON_RPC } from "../config";
 import { CHAIN_KEY } from "../api/mock";
 
 export const IS_SIMULATED = !CONTRACT_ADDRESS;
-export const explorerTx = (hash) => `https://polygonscan.com/tx/${hash}`;
-export const explorerAddress = (a) => `https://polygonscan.com/address/${a}`;
+export const CHAIN = NETWORK === "amoy" ? polygonAmoy : polygon;
+export const CHAIN_LABEL = `${CHAIN.id === polygon.id ? "Polygon Mainnet" : "Polygon Amoy (testnet)"}${IS_SIMULATED ? " · simulim" : ""}`;
+const EXPLORER = CHAIN.blockExplorers?.default?.url ?? "https://polygonscan.com";
+export const explorerTx = (hash) => `${EXPLORER}/tx/${hash}`;
+export const explorerAddress = (a) => `${EXPLORER}/address/${a}`;
+const statusIndex = (status) => Math.max(0, CHAIN_STATUSES.indexOf(status));
 
 let publicClient;
 function getPublicClient() {
   if (!publicClient) {
-    publicClient = createPublicClient({ chain: polygon, transport: http(POLYGON_RPC || undefined) });
+    publicClient = createPublicClient({ chain: CHAIN, transport: http(POLYGON_RPC || undefined) });
   }
   return publicClient;
+}
+
+/** Polygon kërkon "priority fee" minimale (~25 gwei); MetaMask shpesh jep më pak, prandaj e vendosim vetë */
+async function feeOverrides() {
+  const fees = await getPublicClient().estimateFeesPerGas();
+  const minTip = parseGwei("30");
+  const tip = fees.maxPriorityFeePerGas > minTip ? fees.maxPriorityFeePerGas : minTip;
+  return { maxPriorityFeePerGas: tip, maxFeePerGas: fees.maxFeePerGas + tip };
 }
 
 /** Kthen gabimet teknike të viem/MetaMask në mesazhe shqip */
@@ -32,10 +45,13 @@ export function friendlyChainError(err) {
     return "Ka një kërkesë në pritje – hapni MetaMask-un dhe pranojeni ose refuzojeni.";
   if (/unlock|locked/i.test(msg)) return "MetaMask është i kyçur – hapeni dhe shkruani fjalëkalimin e tij.";
   if (/insufficient funds/i.test(msg)) return "Nuk keni mjaftueshëm POL për tarifën e transaksionit (gas).";
-  if (/already registered|exists/i.test(msg)) return "Ky produkt është i regjistruar tashmë në blockchain.";
+  if (/gas price below minimum|gas tip cap/i.test(msg)) return "Tarifa e gas-it ishte shumë e ulët për Polygon – provoni përsëri.";
+  if (/already registered|already exists/i.test(msg)) return "Ky produkt është i regjistruar tashmë në blockchain.";
+  if (/not allowed/i.test(msg)) return "Vetëm ai që e regjistroi produktin mund ta ndryshojë statusin.";
+  if (/product not found/i.test(msg)) return "Ky produkt nuk është regjistruar ende në blockchain.";
   if (/revert/i.test(msg)) return "Kontrata e refuzoi transaksionin.";
   if (/fetch|network|timeout|http request failed/i.test(msg)) return "Nuk u arrit lidhja me rrjetin Polygon.";
-  if (/chain|switch/i.test(msg)) return "Kaloni në rrjetin Polygon në MetaMask dhe provoni përsëri.";
+  if (/chain|switch/i.test(msg)) return `Kaloni në rrjetin ${CHAIN.name} në MetaMask dhe provoni përsëri.`;
   return "Ndodhi një gabim gjatë komunikimit me blockchain.";
 }
 
@@ -74,7 +90,7 @@ export async function connectWallet() {
   }
   if (!window.ethereum) throw new Error("Nuk u gjet MetaMask. Instaloni një portofol Web3 për të vazhduar.");
 
-  const wallet = createWalletClient({ chain: polygon, transport: custom(window.ethereum) });
+  const wallet = createWalletClient({ chain: CHAIN, transport: custom(window.ethereum) });
   let address;
   try {
     [address] = await wallet.requestAddresses();
@@ -82,11 +98,11 @@ export async function connectWallet() {
     throw new Error(friendlyChainError(err));
   }
   try {
-    await wallet.switchChain({ id: polygon.id });
+    await wallet.switchChain({ id: CHAIN.id });
   } catch (err) {
     if (err?.code === 4001) throw new Error(friendlyChainError(err));
     try {
-      await wallet.addChain({ chain: polygon }); // rrjeti s'ekziston në MetaMask → shtoje
+      await wallet.addChain({ chain: CHAIN }); // rrjeti s'ekziston në MetaMask → shtoje
     } catch (err2) {
       throw new Error(friendlyChainError(err2));
     }
@@ -139,13 +155,43 @@ export async function registerOnChain(product, account) {
   }
   if (!window.ethereum) throw new Error("Nuk u gjet MetaMask.");
   try {
-    const wallet = createWalletClient({ chain: polygon, transport: custom(window.ethereum) });
+    const wallet = createWalletClient({ chain: CHAIN, transport: custom(window.ethereum) });
     const hash = await wallet.writeContract({
       address: CONTRACT_ADDRESS,
       abi: TRUETAG_ABI,
       functionName: "registerProduct",
-      args: [product.code, product.name, product.origin],
+      args: [product.code, product.name, product.origin, statusIndex(product.status)],
       account,
+      ...(await feeOverrides()),
+    });
+    const receipt = await getPublicClient().waitForTransactionReceipt({ hash });
+    if (receipt.status !== "success") throw new Error("reverted");
+    return { hash };
+  } catch (err) {
+    throw new Error(friendlyChainError(err));
+  }
+}
+
+/** Përditëson statusin në kontratë (vetëm ai që e regjistroi ose pronari i kontratës) */
+export async function updateStatusOnChain(product, account) {
+  if (IS_SIMULATED) {
+    await wait(1500);
+    const reg = simRegistry();
+    if (!reg[product.code]) throw new Error("Ky produkt nuk është regjistruar ende në blockchain.");
+    reg[product.code].status = product.status;
+    localStorage.setItem(CHAIN_KEY, JSON.stringify(reg));
+    return { hash: randomHash(), simulated: true };
+  }
+  if (!window.ethereum) throw new Error("Nuk u gjet MetaMask.");
+  try {
+    const wallet = createWalletClient({ chain: CHAIN, transport: custom(window.ethereum) });
+    const hash = await wallet.writeContract({
+      address: CONTRACT_ADDRESS,
+      abi: TRUETAG_ABI,
+      functionName: "updateStatus",
+      args: [product.code, statusIndex(product.status)],
+      account,
+      ...(await feeOverrides()),
     });
     const receipt = await getPublicClient().waitForTransactionReceipt({ hash });
     if (receipt.status !== "success") throw new Error("reverted");
