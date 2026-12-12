@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { CATEGORIES, CONDITIONS, EVENT_TYPES, SEVERITIES, STATUSES } from "../utils/constants.js";
+import { CATEGORIES, CONDITIONS, EVENT_TYPES, FUELS, SEVERITIES, STATUSES } from "../utils/constants.js";
 import { computeStatus } from "../utils/history.js";
 
 // Një ngjarje në historik (servis, aksident, ndërrim pronari...)
@@ -15,13 +15,16 @@ const eventSchema = new mongoose.Schema({
 
 const productSchema = new mongoose.Schema(
   {
-    category: { type: String, enum: Object.keys(CATEGORIES), required: true },
+    category: { type: String, enum: Object.keys(CATEGORIES), default: "car" }, // vetëm automjete
     brand: { type: String, required: true, trim: true, maxlength: 30 },
     model: { type: String, required: true, trim: true, maxlength: 40 },
     year: { type: Number, required: true, min: 1950 },
-    code: { type: String, required: true, unique: true, uppercase: true, trim: true }, // VIN ose numri serik
+    code: { type: String, required: true, unique: true, uppercase: true, trim: true }, // VIN (17 karaktere)
     origin: { type: String, required: true, trim: true },
     condition: { type: String, enum: CONDITIONS, required: true },
+    fuel: { type: String, enum: FUELS },
+    engine: { type: String, trim: true, maxlength: 40, default: "" }, // p.sh. "2.0 TDI · 150 KS"
+    color: { type: String, trim: true, maxlength: 20, default: "" },
     status: { type: String, enum: STATUSES, default: "registered" },
     createdBy: { type: String },
     events: [eventSchema],

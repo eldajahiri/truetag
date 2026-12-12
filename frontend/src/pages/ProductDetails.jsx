@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, CalendarDays, Copy, Factory, Gauge, PackageX, Plus, User } from "lucide-react";
+import { ArrowLeft, CalendarDays, Car, Copy, ExternalLink, FileDown, Gauge, PackageX, Plus, User } from "lucide-react";
 import { api } from "../api";
 import { Alert, Button, Field, Input, Select, Spinner, Textarea } from "../components/ui";
 import StatusBadge from "../components/StatusBadge";
@@ -8,9 +8,12 @@ import Timeline from "../components/Timeline";
 import HistorySummary from "../components/HistorySummary";
 import QrCard from "../components/QrCard";
 import BlockchainPanel from "../components/BlockchainPanel";
+import TrustScore from "../components/TrustScore";
+import MileageChart from "../components/MileageChart";
+import VehicleSpecs from "../components/VehicleSpecs";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { EVENT_TYPES, SEVERITIES, eventTypesFor, getCategory } from "../utils/status";
+import { EVENT_TYPES, SEVERITIES, eventTypesFor } from "../utils/status";
 import { analyzeHistory, formatKm } from "../utils/history";
 import { hasErrors, todayStr, validateEvent } from "../utils/validation";
 import { formatDate } from "../utils/format";
@@ -21,14 +24,13 @@ const emptyEvent = () => ({ type: "service", date: todayStr(), location: "", mil
 function AddEventForm({ product, onAdded }) {
   const { token } = useAuth();
   const toast = useToast();
-  const cat = getCategory(product.category);
   const { lastKm } = analyzeHistory(product);
   const [values, setValues] = useState(emptyEvent);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  const showMileage = cat.hasMileage && values.type !== "flagged";
+  const showMileage = values.type !== "flagged";
   const isAccident = values.type === "accident";
   const isFlag = values.type === "flagged";
 
@@ -79,7 +81,7 @@ function AddEventForm({ product, onAdded }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="ev-type" label="Çfarë ndodhi?" error={errors.type} required>
           <Select id="ev-type" value={values.type} onChange={update("type")} error={errors.type} disabled={loading}>
-            {eventTypesFor(product.category).map((t) => (
+            {eventTypesFor().map((t) => (
               <option key={t} value={t}>
                 {EVENT_TYPES[t].label}
               </option>
@@ -113,7 +115,7 @@ function AddEventForm({ product, onAdded }) {
             id="ev-mileage"
             label="Kilometrazhi"
             error={errors.mileage}
-            required={!!EVENT_TYPES[values.type]?.mileageRequired?.includes(product.category)}
+            required={!!EVENT_TYPES[values.type]?.mileageRequired}
             hint={lastKm !== null ? `Leximi i fundit: ${formatKm(lastKm)}` : "Vetëm numra, pa pika."}
           >
             <div className="relative">
@@ -164,7 +166,7 @@ function AddEventForm({ product, onAdded }) {
             isAccident
               ? "p.sh. Goditje në derën e majtë, pa airbag"
               : isFlag
-              ? "p.sh. Numri i shasisë nuk përputhet me librezën"
+              ? "p.sh. VIN-i në shasi nuk përputhet me librezën"
               : "p.sh. Ndërrim vaji dhe filtrash"
           }
           disabled={loading}
@@ -210,8 +212,6 @@ export default function ProductDetails() {
   }
 
   const { loading, product, error, notFound } = state;
-  const cat = product ? getCategory(product.category) : null;
-  const CatIcon = cat?.icon;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
@@ -232,9 +232,9 @@ export default function ProductDetails() {
           <span className="flex size-14 items-center justify-center rounded-2xl bg-rose-100">
             <PackageX className="size-7 text-rose-600" />
           </span>
-          <h1 className="mt-4 text-xl font-bold">Produkti nuk u gjet</h1>
+          <h1 className="mt-4 text-xl font-bold">Vetura nuk u gjet</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Nuk ekziston asnjë produkt me kodin <span className="font-mono text-ink-900">{code}</span>.
+            Nuk ekziston asnjë veturë me VIN-in <span className="font-mono text-ink-900">{code}</span>.
           </p>
         </div>
       )}
@@ -245,12 +245,10 @@ export default function ProductDetails() {
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
               <div className="flex min-w-0 items-start gap-4">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-ink-900 text-brand-300">
-                  <CatIcon className="size-7" />
+                  <Car className="size-7" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-500">
-                    {cat.label} · {product.year}
-                  </p>
+                  <p className="text-sm font-medium text-slate-500">Veturë · {product.year}</p>
                   <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                     {product.brand} {product.model}
                   </h1>
@@ -267,12 +265,7 @@ export default function ProductDetails() {
               <StatusBadge status={product.status} size="lg" />
             </div>
 
-            <dl className="mt-6 grid gap-3 text-sm sm:grid-cols-3">
-              <div className="flex items-center gap-2 text-slate-600">
-                <Factory className="size-4 text-slate-400" />
-                <dt>Prodhuar në:</dt>
-                <dd className="truncate font-medium text-ink-900">{product.origin}</dd>
-              </div>
+            <dl className="mt-5 flex flex-wrap gap-x-6 gap-y-2 text-sm">
               <div className="flex items-center gap-2 text-slate-600">
                 <CalendarDays className="size-4 text-slate-400" />
                 <dt>Në TrueTag që nga:</dt>
@@ -287,9 +280,37 @@ export default function ProductDetails() {
               )}
             </dl>
 
+            <div className="mt-5">
+              <VehicleSpecs product={product} />
+            </div>
+
             <div className="mt-6">
               <HistorySummary product={product} />
             </div>
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
+            <section className="card p-5 sm:p-7">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-bold">Kilometrazhi</h2>
+                <div className="flex gap-2">
+                  <Link
+                    to={`/verify/${encodeURIComponent(product.code)}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-slate-600 ring-1 ring-inset ring-slate-300 hover:bg-slate-50"
+                  >
+                    <ExternalLink className="size-4" /> Pasaporta publike
+                  </Link>
+                  <Link
+                    to={`/report/${encodeURIComponent(product.code)}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-ink-900 px-3 py-1.5 text-sm font-semibold text-white hover:bg-ink-800"
+                  >
+                    <FileDown className="size-4" /> Raporti PDF
+                  </Link>
+                </div>
+              </div>
+              <MileageChart product={product} />
+            </section>
+            <TrustScore product={product} />
           </div>
 
           <div className="grid gap-6 lg:grid-cols-[1fr_340px]">

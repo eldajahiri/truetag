@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, CheckCircle2, Gauge, Loader2, MapPin, PackagePlus, Wand2, AlertCircle } from "lucide-react";
+import { ArrowLeft, Car, CheckCircle2, Gauge, Globe2, Loader2, MapPin, PackagePlus, Wand2, AlertCircle } from "lucide-react";
 import { api } from "../api";
 import { Alert, Button, Field, Input, Textarea } from "../components/ui";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
-import { CATEGORIES, CATEGORY_LIST, getCategory } from "../utils/status";
-import { formatKm } from "../utils/history";
+import { CATEGORIES, FUELS } from "../utils/status";
+import { decodeVin, formatKm } from "../utils/history";
 import { generateCode, hasErrors, normalizeCode, validateCode, validateProduct } from "../utils/validation";
 
-const DUPLICATE_MSG = "Ky VIN / numër serik është regjistruar tashmë.";
-const EMPTY = { category: "car", brand: "", model: "", year: "", code: "", origin: "", condition: "used", mileage: "", note: "" };
-const FIELD_ORDER = ["category", "brand", "model", "year", "code", "origin", "condition", "mileage", "note"];
+const DUPLICATE_MSG = "Ky VIN është regjistruar tashmë.";
+const EMPTY = { brand: "", model: "", year: "", code: "", origin: "", fuel: "diesel", engine: "", color: "", condition: "used", mileage: "", note: "" };
+const FIELD_ORDER = ["brand", "model", "year", "origin", "code", "fuel", "engine", "color", "condition", "mileage", "note"];
 
-/** Butona të mëdhenj për zgjedhje (kategoria, gjendja) */
+/** Butona të mëdhenj për zgjedhje (karburanti, gjendja) */
 function ChoiceCard({ name, value, checked, onChange, icon: Icon, label, disabled }) {
   return (
     <label
@@ -49,18 +49,14 @@ export default function AddProduct() {
   const [loading, setLoading] = useState(false);
   const [codeCheck, setCodeCheck] = useState({ checking: false, takenCode: "", freeCode: "" });
 
-  const cat = getCategory(values.category);
+  const cat = CATEGORIES.car;
 
   const update = (field) => (e) => {
     let value = e.target.value;
     if (field === "code") value = value.toUpperCase();
     if (field === "year" || field === "mileage") value = value.replace(/[^\d]/g, "");
-    setValues((v) => {
-      const next = { ...v, [field]: value };
-      if (field === "category" && !CATEGORIES[value].hasMileage) next.mileage = "";
-      return next;
-    });
-    setErrors((er) => ({ ...er, [field]: "", ...(field === "category" ? { code: "", mileage: "" } : {}) }));
+    setValues((v) => ({ ...v, [field]: value }));
+    setErrors((er) => ({ ...er, [field]: "" }));
     if (serverError) setServerError("");
   };
 
@@ -71,10 +67,10 @@ export default function AddProduct() {
     if (field === "code" && !errs.code) checkDuplicate(values.code);
   };
 
-  // Kontrollon në server nëse VIN / numri serik ekziston
+  // Kontrollon në server nëse VIN-i ekziston
   async function checkDuplicate(raw) {
     const code = normalizeCode(raw);
-    if (validateCode(code, values.category)) return;
+    if (validateCode(code)) return;
     setCodeCheck((c) => ({ ...c, checking: true }));
     try {
       await api.getProduct(code, token);
@@ -86,7 +82,7 @@ export default function AddProduct() {
   }
 
   function handleGenerate() {
-    const code = generateCode(values.category, values.brand, values.year);
+    const code = generateCode();
     setValues((v) => ({ ...v, code }));
     setErrors((er) => ({ ...er, code: "" }));
     checkDuplicate(code);
@@ -112,19 +108,22 @@ export default function AddProduct() {
     try {
       const product = await api.createProduct(
         {
-          category: values.category,
+          category: "car",
           brand: values.brand.trim(),
           model: values.model.trim(),
           year: Number(values.year),
           code,
           origin: values.origin.trim(),
           condition: values.condition,
-          mileage: cat.hasMileage && values.mileage !== "" ? Number(values.mileage) : null,
+          fuel: values.fuel,
+          engine: values.engine.trim(),
+          color: values.color.trim(),
+          mileage: values.mileage !== "" ? Number(values.mileage) : null,
           note: values.note.trim(),
         },
         token
       );
-      toast.success("Produkti u regjistrua", `${product.brand} ${product.model} (${product.code})`);
+      toast.success("Vetura u regjistrua", `${product.brand} ${product.model} (${product.code})`);
       navigate(`/products/${encodeURIComponent(product.code)}`);
     } catch (err) {
       if (err.status === 409) {
@@ -140,45 +139,23 @@ export default function AddProduct() {
   }
 
   const normalized = normalizeCode(values.code);
-  const CatIcon = cat.icon;
+  const vin = !validateCode(normalized) ? decodeVin(normalized) : null;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:py-10">
       <Link to="/dashboard" className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-ink-900">
         <ArrowLeft className="size-4" /> Kthehu te paneli
       </Link>
-      <h1 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">Regjistro produkt të ri</h1>
+      <h1 className="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">Regjistro veturë të re</h1>
       <p className="mt-1 text-sm text-slate-600">Fushat me * janë të detyrueshme.</p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
         <form noValidate onSubmit={handleSubmit} className="card space-y-6 p-5 sm:p-7">
           {serverError && (
-            <Alert title="Produkti nuk u ruajt" onRetry={() => document.getElementById("submit-product")?.click()}>
+            <Alert title="Vetura nuk u ruajt" onRetry={() => document.getElementById("submit-product")?.click()}>
               {serverError}
             </Alert>
           )}
-
-          {/* Kategoria */}
-          <fieldset>
-            <legend className="mb-2 text-sm font-medium text-ink-800">
-              Çfarë po regjistroni? <span className="text-rose-500">*</span>
-            </legend>
-            <div id="category" tabIndex={-1} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {CATEGORY_LIST.map((key) => (
-                <ChoiceCard
-                  key={key}
-                  name="category"
-                  value={key}
-                  checked={values.category === key}
-                  onChange={update("category")}
-                  icon={CATEGORIES[key].icon}
-                  label={CATEGORIES[key].label}
-                  disabled={loading}
-                />
-              ))}
-            </div>
-            <FieldError id="category" error={errors.category} />
-          </fieldset>
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field id="brand" label="Marka" error={errors.brand} required>
@@ -258,16 +235,14 @@ export default function AddProduct() {
                 placeholder={cat.codePlaceholder}
                 autoComplete="off"
                 spellCheck={false}
-                maxLength={values.category === "car" ? 17 : 32}
+                maxLength={17}
                 disabled={loading}
                 className="pr-16 font-mono tracking-wide"
               />
               <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-2">
-                {values.category === "car" && (
-                  <span className={`text-xs tabular-nums ${normalized.length === 17 ? "text-emerald-600" : "text-slate-400"}`}>
-                    {normalized.length}/17
-                  </span>
-                )}
+                <span className={`text-xs tabular-nums ${normalized.length === 17 ? "text-emerald-600" : "text-slate-400"}`}>
+                  {normalized.length}/17
+                </span>
                 {codeCheck.checking ? (
                   <Loader2 className="size-4 animate-spin text-slate-400" />
                 ) : codeCheck.freeCode && codeCheck.freeCode === normalized && !errors.code ? (
@@ -277,7 +252,36 @@ export default function AddProduct() {
             </div>
           </Field>
 
-          <div className={`grid gap-5 ${cat.hasMileage ? "sm:grid-cols-2" : ""}`}>
+          <fieldset>
+            <legend className="mb-2 text-sm font-medium text-ink-800">
+              Karburanti <span className="text-rose-500">*</span>
+            </legend>
+            <div id="fuel" tabIndex={-1} className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {Object.entries(FUELS).map(([key, label]) => (
+                <ChoiceCard key={key} name="fuel" value={key} checked={values.fuel === key} onChange={update("fuel")} label={label} disabled={loading} />
+              ))}
+            </div>
+            <FieldError id="fuel" error={errors.fuel} />
+          </fieldset>
+
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field id="engine" label="Motori (opsional)" error={errors.engine}>
+              <Input
+                id="engine"
+                value={values.engine}
+                onChange={update("engine")}
+                error={errors.engine}
+                placeholder="p.sh. 2.0 TDI · 150 KS"
+                maxLength={40}
+                disabled={loading}
+              />
+            </Field>
+            <Field id="color" label="Ngjyra (opsional)" error={errors.color}>
+              <Input id="color" value={values.color} onChange={update("color")} error={errors.color} placeholder="p.sh. E zezë" maxLength={20} disabled={loading} />
+            </Field>
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2">
             <fieldset>
               <legend className="mb-1.5 text-sm font-medium text-ink-800">
                 Gjendja <span className="text-rose-500">*</span>
@@ -296,32 +300,30 @@ export default function AddProduct() {
               <FieldError id="condition" error={errors.condition} />
             </fieldset>
 
-            {cat.hasMileage && (
-              <Field
-                id="mileage"
-                label="Kilometrazhi aktual"
-                error={errors.mileage}
-                required={values.category === "car" && values.condition === "used"}
-                hint="Vetëm numra, pa pika (p.sh. 125000)."
-              >
-                <div className="relative">
-                  <Gauge className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                  <Input
-                    id="mileage"
-                    inputMode="numeric"
-                    value={values.mileage}
-                    onChange={update("mileage")}
-                    onBlur={onBlur("mileage")}
-                    error={errors.mileage}
-                    placeholder="0"
-                    maxLength={7}
-                    disabled={loading}
-                    className="pl-10 pr-12"
-                  />
-                  <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">km</span>
-                </div>
-              </Field>
-            )}
+            <Field
+              id="mileage"
+              label="Kilometrazhi aktual"
+              error={errors.mileage}
+              required={values.condition === "used"}
+              hint="Vetëm numra, pa pika (p.sh. 125000)."
+            >
+              <div className="relative">
+                <Gauge className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  id="mileage"
+                  inputMode="numeric"
+                  value={values.mileage}
+                  onChange={update("mileage")}
+                  onBlur={onBlur("mileage")}
+                  error={errors.mileage}
+                  placeholder="0"
+                  maxLength={7}
+                  disabled={loading}
+                  className="pl-10 pr-12"
+                />
+                <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-slate-400">km</span>
+              </div>
+            </Field>
           </div>
 
           <Field id="note" label="Shënim (opsional)" error={errors.note} hint={`${values.note.length}/200`}>
@@ -331,7 +333,7 @@ export default function AddProduct() {
               value={values.note}
               onChange={update("note")}
               error={errors.note}
-              placeholder="p.sh. Motor 1.6 TDI, ngjyrë gri"
+              placeholder="p.sh. Paketa S-Line, gomat e dimrit të reja"
               maxLength={200}
               disabled={loading}
             />
@@ -342,7 +344,7 @@ export default function AddProduct() {
               Anulo
             </Button>
             <Button id="submit-product" type="submit" icon={PackagePlus} loading={loading}>
-              {loading ? "Duke ruajtur…" : "Regjistro produktin"}
+              {loading ? "Duke ruajtur…" : "Regjistro veturën"}
             </Button>
           </div>
         </form>
@@ -354,14 +356,14 @@ export default function AddProduct() {
             <div className="bg-gradient-to-br from-ink-900 to-ink-700 p-5 text-white">
               <div className="flex items-center gap-3">
                 <span className="flex size-11 items-center justify-center rounded-xl bg-white/10">
-                  <CatIcon className="size-6 text-brand-300" />
+                  <Car className="size-6 text-brand-300" />
                 </span>
                 <div className="min-w-0">
                   <p className="truncate text-lg font-bold">
                     {[values.brand.trim(), values.model.trim()].filter(Boolean).join(" ") || "Marka dhe modeli"}
                   </p>
                   <p className="text-sm text-slate-400">
-                    {cat.label}
+                    {FUELS[values.fuel]}
                     {values.year && ` · ${values.year}`}
                   </p>
                 </div>
@@ -373,10 +375,30 @@ export default function AddProduct() {
                 <dt className="text-slate-500">Gjendja</dt>
                 <dd className="font-medium">{values.condition === "new" ? "E re" : "E përdorur"}</dd>
               </div>
-              {cat.hasMileage && (
+              <div className="flex justify-between gap-3">
+                <dt className="text-slate-500">Kilometrazhi</dt>
+                <dd className="font-medium">{values.mileage ? formatKm(Number(values.mileage)) : "—"}</dd>
+              </div>
+              {values.engine.trim() && (
                 <div className="flex justify-between gap-3">
-                  <dt className="text-slate-500">Kilometrazhi</dt>
-                  <dd className="font-medium">{values.mileage ? formatKm(Number(values.mileage)) : "—"}</dd>
+                  <dt className="text-slate-500">Motori</dt>
+                  <dd className="truncate font-medium">{values.engine.trim()}</dd>
+                </div>
+              )}
+              {vin?.country && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-500">Prodhuesi sipas VIN</dt>
+                  <dd className="flex items-center gap-1 font-medium">
+                    <Globe2 className="size-3.5 text-slate-400" /> {vin.country}
+                  </dd>
+                </div>
+              )}
+              {vin?.modelYear && (
+                <div className="flex justify-between gap-3">
+                  <dt className="text-slate-500">Viti sipas VIN</dt>
+                  <dd className={`font-medium ${values.year && Math.abs(vin.modelYear - Number(values.year)) > 1 ? "text-amber-700" : ""}`}>
+                    {vin.modelYear}
+                  </dd>
                 </div>
               )}
               <div className="flex justify-between gap-3">
@@ -388,7 +410,7 @@ export default function AddProduct() {
             </dl>
           </div>
           <p className="mt-3 px-1 text-xs text-slate-500">
-            Pas regjistrimit mund të shtoni historikun: servise, aksidente, ndërrim pronarësh dhe kontrolle teknike.
+            Pas regjistrimit mund të shtoni historikun (servise, aksidente, pronarë, kontrolle teknike) dhe ta ruani veturën në blockchain.
           </p>
         </aside>
       </div>

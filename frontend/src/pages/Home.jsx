@@ -3,48 +3,55 @@ import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowRight,
-  Bike,
+  Blocks,
   Car,
-  CheckCircle2,
+  FileDown,
   Gauge,
-  History,
-  Refrigerator,
+  Landmark,
+  QrCode,
   ScanSearch,
   ShieldCheck,
   Sparkles,
   Users,
 } from "lucide-react";
 import { Button } from "../components/ui";
+import { ScoreRing } from "../components/TrustScore";
 import { useAuth } from "../context/AuthContext";
 import { normalizeCode, validateCode } from "../utils/validation";
 
 const EXAMPLES = [
   { code: "WVWZZZAUZHW123456", label: "VW Golf – e verifikuar" },
-  { code: "WBA8E11050K123789", label: "BMW – km i manipuluar" },
-  { code: "WTU-2022-48213", label: "Biçikletë Trek" },
+  { code: "WBA8E11050K123789", label: "BMW – km i kthyer" },
+  { code: "WDD205004G1R12345", label: "Mercedes – nga Zvicra" },
+  { code: "VF1RJA00XJ0123456", label: "Renault – dëm total" },
 ];
 
 const FEATURES = [
   {
-    icon: Car,
-    title: "Vetura, biçikleta, elektroshtëpiake",
-    text: "Çdo produkt identifikohet me VIN-in ose numrin serik, me markë, model dhe vit prodhimi.",
-  },
-  {
-    icon: History,
-    title: "Historiku i plotë",
-    text: "Pronarët, serviset, aksidentet, importi dhe kontrollet teknike, të gjitha me datë dhe vend.",
+    icon: QrCode,
+    title: "Pasaportë digjitale",
+    text: "Çdo veturë ka pasaportën e vet me VIN dhe kod QR: pronarët, serviset, aksidentet, importi dhe kontrollet teknike.",
   },
   {
     icon: Gauge,
-    title: "Zbulon mashtrimet",
-    text: "Nëse kilometrazhi është kthyer mbrapsht, TrueTag e zbulon automatikisht dhe paralajmëron blerësin.",
+    title: "Zbulon km e kthyer",
+    text: "Nëse kilometrazhi zbret, TrueTag e zbulon, e vizaton në grafik dhe vlerëson sa km ka bërë vetura realisht.",
+  },
+  {
+    icon: Blocks,
+    title: "Blockchain që s'gënjen",
+    text: "Leximet ruhen në Polygon. Smart contract-i refuzon çdo km më të ulët dhe zbulon nëse dikush e ndryshon databazën.",
+  },
+  {
+    icon: Landmark,
+    title: "Vetëm autoritete",
+    text: "Vetëm sallonet, serviset, dogana dhe kontrolli teknik i autorizuar mund të shkruajnë në blockchain.",
   },
 ];
 
 function ReportRow({ icon: Icon, label, value, tone = "text-ink-900" }) {
   return (
-    <div className="flex items-center gap-3 py-2.5">
+    <div className="flex items-center gap-3 py-2">
       <span className="flex size-8 items-center justify-center rounded-lg bg-slate-100">
         <Icon className="size-4 text-slate-600" />
       </span>
@@ -81,15 +88,15 @@ export default function Home() {
         <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr]">
           <div className="animate-fade-in">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1 text-xs font-semibold text-brand-300 ring-1 ring-white/10">
-              <Sparkles className="size-3.5" /> Historik i pandryshueshëm në Polygon
+              <Sparkles className="size-3.5" /> Pasaporta digjitale e automjeteve në Polygon
             </span>
             <h1 className="mt-5 text-4xl font-extrabold leading-[1.1] tracking-tight sm:text-5xl">
-              Para se ta blini,{" "}
+              Para se ta blini veturën,{" "}
               <span className="bg-gradient-to-r from-brand-300 to-brand-500 bg-clip-text text-transparent">mësoni të vërtetën.</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg text-slate-300">
-              Shkruani VIN-in e veturës ose numrin serik të biçikletës a frigoriferit. Shihni sa pronarë ka pasur, a ka pasur
-              aksidente, sa kilometra ka bërë realisht dhe a është e re apo e përdorur.
+              Shkruani VIN-in dhe shihni pasaportën e plotë: sa pronarë ka pasur, a ka pasur aksidente dhe sa kilometra ka bërë
+              realisht – e garantuar nga blockchain-i.
             </p>
 
             <form
@@ -101,7 +108,7 @@ export default function Home() {
               className="mt-8 max-w-xl"
             >
               <label htmlFor="hero-code" className="sr-only">
-                VIN ose numri serik
+                VIN i veturës
               </label>
               <div
                 className={`flex flex-col gap-2 rounded-2xl bg-white/5 p-2 ring-1 transition sm:flex-row ${
@@ -117,7 +124,8 @@ export default function Home() {
                       setCode(e.target.value);
                       if (error) setError("");
                     }}
-                    placeholder="VIN ose numri serik"
+                    placeholder="VIN (17 karaktere)"
+                    maxLength={17}
                     autoComplete="off"
                     spellCheck={false}
                     aria-invalid={!!error}
@@ -126,7 +134,7 @@ export default function Home() {
                   />
                 </div>
                 <Button type="submit" size="lg" icon={ShieldCheck}>
-                  Kontrollo historikun
+                  Hap pasaportën
                 </Button>
               </div>
               {error && (
@@ -149,37 +157,31 @@ export default function Home() {
                 </button>
               ))}
             </div>
-
-            <div className="mt-8 flex items-center gap-5 text-slate-400">
-              <Car className="size-6" />
-              <Bike className="size-6" />
-              <Refrigerator className="size-6" />
-              <span className="text-sm">Vetura · Biçikleta · Elektroshtëpiake</span>
-            </div>
           </div>
 
-          {/* Kartë ilustruese: raporti i historisë */}
+          {/* Kartë ilustruese: pasaporta */}
           <div className="relative mx-auto w-full max-w-sm animate-fade-in [animation-delay:150ms] lg:mx-0 lg:justify-self-end">
-            <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-brand-400/30 to-transparent blur-2xl" />
+            <div className="absolute -inset-4 rounded-[2rem] bg-gradient-to-br from-rose-400/30 to-transparent blur-2xl" />
             <div className="relative rounded-3xl bg-white p-6 text-ink-900 shadow-2xl">
               <div className="flex items-start gap-3">
                 <span className="flex size-12 items-center justify-center rounded-2xl bg-ink-900 text-brand-300">
                   <Car className="size-6" />
                 </span>
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Raporti i historisë</p>
-                  <p className="text-lg font-bold">Volkswagen Golf 7 · 2017</p>
-                  <p className="font-mono text-xs text-slate-500">WVWZZZAUZHW123456</p>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">Pasaporta digjitale</p>
+                  <p className="text-lg font-bold">BMW 320d · 2015</p>
+                  <p className="font-mono text-xs text-slate-500">WBA8E11050K123789</p>
                 </div>
+                <ScoreRing score={23} grade="F" color="#e11d48" size={64} />
               </div>
-              <div className="mt-4 divide-y divide-slate-100">
-                <ReportRow icon={Users} label="Pronarë" value="2" />
-                <ReportRow icon={Gauge} label="Kilometrazhi" value="139.850 km" />
-                <ReportRow icon={AlertTriangle} label="Aksidente" value="1 (i lehtë)" tone="text-amber-700" />
-                <ReportRow icon={CheckCircle2} label="Kontrolli teknik" value="Kaloi · 2025" tone="text-emerald-700" />
+              <div className="mt-3 divide-y divide-slate-100">
+                <ReportRow icon={Users} label="Pronarë" value="3" />
+                <ReportRow icon={Gauge} label="Ora tregon" value="89.700 km" tone="text-rose-700 line-through" />
+                <ReportRow icon={Gauge} label="Realisht (vlerësim)" value="~187.500 km" tone="text-rose-700" />
+                <ReportRow icon={AlertTriangle} label="Aksidente" value="1 (i rëndë)" tone="text-rose-700" />
               </div>
-              <div className="mt-4 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 ring-1 ring-emerald-200">
-                <ShieldCheck className="size-5" /> Historik i verifikuar
+              <div className="mt-4 flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-800 ring-1 ring-rose-200">
+                <Blocks className="size-5" /> Blockchain-i e refuzoi km më të ulët
               </div>
             </div>
           </div>
@@ -191,7 +193,7 @@ export default function Home() {
           <p className="text-sm font-semibold uppercase tracking-wider text-brand-700">Si funksionon</p>
           <h2 className="mt-2 text-3xl font-bold tracking-tight">Asnjë histori e fshehur, asnjë kilometër i kthyer</h2>
         </div>
-        <div className="mt-10 grid gap-5 sm:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map(({ icon: Icon, title, text }, i) => (
             <div key={title} className="card group relative p-6 transition hover:-translate-y-0.5 hover:shadow-md">
               <span className="absolute right-5 top-5 font-mono text-sm text-slate-300">0{i + 1}</span>
@@ -204,17 +206,35 @@ export default function Home() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-4 rounded-2xl bg-gradient-to-r from-ink-900 to-ink-800 p-6 text-white sm:flex-row sm:items-center sm:p-8">
-          <div>
-            <h3 className="text-lg font-bold">Jeni auto-sallon, servis apo dyqan?</h3>
-            <p className="mt-1 text-sm text-slate-300">Krijoni llogari për të regjistruar produkte dhe për të shtuar historikun e tyre.</p>
+        <div className="mt-12 grid gap-4 sm:grid-cols-2">
+          <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-gradient-to-r from-ink-900 to-ink-800 p-6 text-white sm:p-8">
+            <div>
+              <h3 className="text-lg font-bold">Jeni auto-sallon, servis apo doganë?</h3>
+              <p className="mt-1 text-sm text-slate-300">Krijoni llogari për të regjistruar vetura dhe për të shtuar historikun e tyre.</p>
+            </div>
+            <Link
+              to={user ? "/dashboard" : "/register"}
+              className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-3 text-sm font-semibold text-ink-950 transition hover:bg-brand-400"
+            >
+              {user ? "Hap panelin" : "Krijo llogari"} <ArrowRight className="size-4" />
+            </Link>
           </div>
-          <Link
-            to={user ? "/dashboard" : "/register"}
-            className="inline-flex items-center gap-2 rounded-xl bg-brand-500 px-5 py-3 text-sm font-semibold text-ink-950 transition hover:bg-brand-400"
-          >
-            {user ? "Hap panelin" : "Krijo llogari"} <ArrowRight className="size-4" />
-          </Link>
+          <div className="card flex flex-col items-start justify-between gap-4 p-6 sm:p-8">
+            <div>
+              <h3 className="flex items-center gap-2 text-lg font-bold">
+                <FileDown className="size-5 text-brand-600" /> Raport PDF për blerësin
+              </h3>
+              <p className="mt-1 text-sm text-slate-600">
+                Çdo pasaportë ka raportin e printueshëm me notën A–F, grafikun e km dhe verifikimin në blockchain.
+              </p>
+            </div>
+            <Link
+              to="/report/WBA8E11050K123789"
+              className="inline-flex items-center gap-2 rounded-xl px-5 py-3 text-sm font-semibold text-ink-800 ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50"
+            >
+              Shiko një raport shembull <ArrowRight className="size-4" />
+            </Link>
+          </div>
         </div>
       </section>
     </>

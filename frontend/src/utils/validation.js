@@ -1,4 +1,4 @@
-import { CATEGORIES, EVENT_TYPES, eventTypesFor, getCategory } from "./status";
+import { CATEGORIES, EVENT_TYPES, FUELS, eventTypesFor } from "./status";
 import { analyzeHistory, formatKm, maxKmUntil } from "./history";
 import { formatDate } from "./format";
 
@@ -121,22 +121,14 @@ const toInt = (v) => {
   return /^\d+$/.test(s) ? Number(s) : NaN;
 };
 
-/** Pa kategori = kërkimi publik (pranon VIN ose numër serik) */
-export function validateCode(raw, category) {
+/** VIN-i i automjetit: 17 karaktere, pa I, O, Q */
+export function validateCode(raw) {
   const code = normalizeCode(raw);
-  if (category === "car") {
-    if (!code) return "Numri i shasisë (VIN) është i detyrueshëm.";
-    if (/\s/.test(code)) return "VIN nuk duhet të ketë hapësira.";
-    if (code.length !== 17) return `VIN duhet të ketë saktësisht 17 karaktere (keni shkruar ${code.length}).`;
-    if (/[IOQ]/.test(code)) return "VIN nuk përmban kurrë shkronjat I, O dhe Q – kontrolloni mos janë numrat 1 dhe 0.";
-    if (!VIN_RE.test(code)) return "VIN përmban vetëm shkronja dhe numra.";
-    return "";
-  }
-  const label = category ? "Numri serik" : "Kodi";
-  if (!code) return category ? "Numri serik është i detyrueshëm." : "Shkruani VIN-in ose numrin serik.";
-  if (/\s/.test(code)) return `${label} nuk duhet të ketë hapësira.`;
-  if (code.length < 4 || code.length > 32) return `${label} duhet të ketë 4–32 karaktere.`;
-  if (!CODE_RE.test(code)) return "Lejohen vetëm shkronja (A–Z), numra dhe vizë (-), jo në fillim/fund.";
+  if (!code) return "Shkruani numrin e shasisë (VIN).";
+  if (/\s/.test(code)) return "VIN nuk duhet të ketë hapësira.";
+  if (code.length !== 17) return `VIN duhet të ketë saktësisht 17 karaktere (keni shkruar ${code.length}).`;
+  if (/[IOQ]/.test(code)) return "VIN nuk përmban kurrë shkronjat I, O dhe Q – kontrolloni mos janë numrat 1 dhe 0.";
+  if (!VIN_RE.test(code)) return "VIN përmban vetëm shkronja dhe numra.";
   return "";
 }
 
@@ -151,8 +143,7 @@ function validateKm(raw, cat) {
 export function validateProduct(values) {
   const errors = {};
   const currentYear = new Date().getFullYear();
-  const cat = CATEGORIES[values.category];
-  if (!cat) errors.category = "Zgjidhni kategorinë e produktit.";
+  const cat = CATEGORIES.car;
 
   const brand = values.brand.trim();
   if (!brand) errors.brand = "Marka është e detyrueshme.";
@@ -168,20 +159,20 @@ export function validateProduct(values) {
   else if (!/^\d{4}$/.test(y)) errors.year = "Shkruani vitin me 4 shifra (p.sh. 2019).";
   else if (+y < 1950 || +y > currentYear) errors.year = `Viti duhet të jetë ndërmjet 1950 dhe ${currentYear}.`;
 
-  const codeErr = validateCode(values.code, values.category);
+  const codeErr = validateCode(values.code);
   if (codeErr) errors.code = codeErr;
 
   if (!values.origin.trim()) errors.origin = "Vendi i prodhimit është i detyrueshëm.";
   if (!["new", "used"].includes(values.condition)) errors.condition = "Zgjidhni gjendjen: e re apo e përdorur.";
+  if (!FUELS[values.fuel]) errors.fuel = "Zgjidhni llojin e karburantit.";
+  if ((values.engine ?? "").length > 40) errors.engine = "Motori nuk mund të kalojë 40 karaktere.";
+  if ((values.color ?? "").length > 20) errors.color = "Ngjyra nuk mund të kalojë 20 karaktere.";
 
-  if (cat?.hasMileage) {
-    const { km, error } = validateKm(values.mileage, cat);
-    if (error) errors.mileage = error;
-    else if (km === null && values.condition === "used" && values.category === "car")
-      errors.mileage = "Për një veturë të përdorur kilometrazhi është i detyrueshëm.";
-    else if (km !== null && values.condition === "new" && km > cat.newKmLimit)
-      errors.mileage = `Një ${cat.label.toLowerCase()} e re nuk duhet të ketë më shumë se ${formatKm(cat.newKmLimit)}.`;
-  }
+  const { km, error } = validateKm(values.mileage, cat);
+  if (error) errors.mileage = error;
+  else if (km === null && values.condition === "used") errors.mileage = "Për një veturë të përdorur kilometrazhi është i detyrueshëm.";
+  else if (km !== null && values.condition === "new" && km > cat.newKmLimit)
+    errors.mileage = `Një veturë e re nuk duhet të ketë më shumë se ${formatKm(cat.newKmLimit)}.`;
 
   if (values.note && values.note.length > 200) errors.note = "Shënimi nuk mund të kalojë 200 karaktere.";
   return errors;
@@ -189,13 +180,13 @@ export function validateProduct(values) {
 
 export function validateEvent(values, product) {
   const errors = {};
-  const cat = getCategory(product.category);
+  const cat = CATEGORIES.car;
   const type = EVENT_TYPES[values.type];
 
-  if (!type || !eventTypesFor(product.category).includes(values.type)) {
+  if (!type || !eventTypesFor().includes(values.type)) {
     errors.type = "Zgjidhni një lloj ngjarjeje të vlefshëm.";
   } else if (values.type === "verified" && analyzeHistory(product).rollbacks.length) {
-    errors.type = "Ky produkt ka kilometrazh të manipuluar – nuk mund të verifikohet.";
+    errors.type = "Kjo veturë ka kilometrazh të manipuluar – nuk mund të verifikohet.";
   }
 
   if (!values.date) errors.date = "Data është e detyrueshme.";
@@ -208,10 +199,10 @@ export function validateEvent(values, product) {
   if (!loc) errors.location = "Vendndodhja është e detyrueshme.";
   else if (loc.length < 2) errors.location = "Shkruani një vendndodhje të vlefshme.";
 
-  if (cat.hasMileage && values.type !== "flagged") {
+  if (values.type !== "flagged") {
     const { km, error } = validateKm(values.mileage, cat);
     if (error) errors.mileage = error;
-    else if (km === null && type?.mileageRequired?.includes(product.category))
+    else if (km === null && type?.mileageRequired)
       errors.mileage = "Kilometrazhi është i detyrueshëm për këtë lloj ngjarjeje.";
     else if (km !== null && !errors.date) {
       const prev = maxKmUntil(product, `${values.date}T23:59:59`);
@@ -227,26 +218,15 @@ export function validateEvent(values, product) {
     if (!values.severity) errors.severity = "Zgjidhni sa i rëndë ishte aksidenti.";
     if (!values.note.trim()) errors.note = "Përshkruani shkurt dëmin (p.sh. goditje në derën e majtë).";
   }
-  if (values.type === "flagged" && !values.note.trim()) errors.note = "Shpjegoni pse produkti është i dyshimtë.";
+  if (values.type === "flagged" && !values.note.trim()) errors.note = "Shpjegoni pse vetura është e dyshimtë.";
   if (values.note && values.note.length > 200) errors.note = "Shënimi nuk mund të kalojë 200 karaktere.";
   return errors;
 }
 
-/** Gjeneron VIN provë për vetura ose numër serik për të tjerat */
-export function generateCode(category, brand = "", year = new Date().getFullYear()) {
-  if (category === "car") {
-    const chars = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
-    return Array.from({ length: 17 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-  }
-  const prefix =
-    brand
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^A-Za-z]/g, "")
-      .slice(0, 3)
-      .toUpperCase() || "PRD";
-  const rnd = String(Math.floor(Math.random() * 10000)).padStart(4, "0");
-  return `SN-${prefix.padEnd(3, "X")}-${/^\d{4}$/.test(String(year)) ? year : new Date().getFullYear()}-${rnd}`;
+/** Gjeneron VIN provë (17 karaktere, pa I/O/Q) */
+export function generateCode() {
+  const chars = "ABCDEFGHJKLMNPRSTUVWXYZ0123456789";
+  return Array.from({ length: 17 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
 }
 
 export const hasErrors = (errors) => Object.values(errors).some(Boolean);
