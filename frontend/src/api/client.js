@@ -10,6 +10,7 @@ export class ApiError extends Error {
   }
 }
 
+// Mesazhet shqip sipas status kodit HTTP
 const STATUS_MESSAGES = {
   400: "Të dhënat e dërguara nuk janë të vlefshme.",
   401: "Email-i ose fjalëkalimi është i pasaktë.",
@@ -26,14 +27,17 @@ const STATUS_MESSAGES = {
   504: "Serveri nuk u përgjigj në kohë.",
 };
 
-// Për këto statuse besojmë mesazhin që e dërgon backend-i
-const TRUST_SERVER_MESSAGE = new Set([400, 404, 409, 422]);
+// Për këto statuse besojmë mesazhin që e dërgon backend-i (p.sh. "Kodi ekziston", gabimet e Compellio-s)
+const TRUST_SERVER_MESSAGE = new Set([400, 404, 409, 422, 502, 503]);
 
+/** Sinjal global kur token-i skadon → AuthContext e çkyç përdoruesin. */
 export const UNAUTHORIZED_EVENT = "truetag:unauthorized";
 
 /**
- * Mbështjellës i fetch: shton token-in, ka timeout, kontrollon res.ok
- * dhe e kthen gabimin në mesazh shqip.
+ * Mbështjellës i `fetch` që:
+ *  - shton token-in dhe JSON header-at,
+ *  - ka timeout (serveri që nuk përgjigjet),
+ *  - kontrollon `res.ok` dhe e kthen gabimin në mesazh të lexueshëm shqip.
  */
 export async function request(path, { method = "GET", body, token, signal, timeout = 12000 } = {}) {
   const controller = new AbortController();
@@ -74,6 +78,7 @@ export async function request(path, { method = "GET", body, token, signal, timeo
     signal?.removeEventListener("abort", onExternalAbort);
   }
 
+  // Lexo përgjigjen (mund të jetë bosh ose jo-JSON)
   let data = null;
   const text = await res.text().catch(() => "");
   if (text) {

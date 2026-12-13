@@ -28,6 +28,14 @@ const productSchema = new mongoose.Schema(
     status: { type: String, enum: STATUSES, default: "registered" },
     createdBy: { type: String },
     events: [eventSchema],
+    // Lidhja me Compellio Registry (TAR = Tokenized Asset Record)
+    compellio: {
+      tarId: { type: String }, // p.sh. urn:tar:eip155.31337:0xABC...
+      version: { type: Number },
+      checksum: { type: String },
+      anchoredAt: { type: Date },
+      anchoredUpdatedAt: { type: Date }, // updatedAt i veturës në momentin e ruajtjes
+    },
   },
   { timestamps: true }
 );

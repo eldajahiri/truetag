@@ -67,7 +67,7 @@ export default function AddProduct() {
     if (field === "code" && !errs.code) checkDuplicate(values.code);
   };
 
-  // Kontrollon në server nëse VIN-i ekziston
+  // Kontrollon në server nëse VIN / numri serik ekziston
   async function checkDuplicate(raw) {
     const code = normalizeCode(raw);
     if (validateCode(code)) return;
@@ -124,6 +124,7 @@ export default function AddProduct() {
         token
       );
       toast.success("Vetura u regjistrua", `${product.brand} ${product.model} (${product.code})`);
+      if (product.compellioWarning) toast.warning("Nuk u ruajt në Compellio", product.compellioWarning);
       navigate(`/products/${encodeURIComponent(product.code)}`);
     } catch (err) {
       if (err.status === 409) {

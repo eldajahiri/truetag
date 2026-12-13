@@ -1,14 +1,8 @@
 /**
- * Endpoint-et që pret backend-i (Node.js + Express + MongoDB):
- *   POST /api/auth/login              { email, password }        → { token, user }
- *   GET  /api/auth/me                 (Bearer token)             → user
- *   GET  /api/products                (Bearer token)             → [product]
- *   GET  /api/products/:code          (Bearer token)             → product
- *   POST /api/products                { code, name, origin, status, note } → product (409 nëse kodi ekziston)
- *   POST /api/products/:code/events   { status, location, note } → product
- *   GET  /api/verify/:code            (publik)                   → product
+ * Pika e vetme e hyrjes për të dhënat.
+ * Komponentët thërrasin `api.*` dhe nuk e dinë nëse pas tyre është mock apo backend real.
  */
-import { request } from "./client";
+import { ApiError, request } from "./client";
 import { mockApi } from "./mock";
 import { USE_MOCK } from "../config";
 
@@ -17,7 +11,8 @@ const unwrap = (data, key) => (data && typeof data === "object" && key in data ?
 
 const realApi = {
   login: (email, password) => request("/auth/login", { method: "POST", body: { email, password } }),
-    register: (data) => request("/auth/register", { method: "POST", body: data }),
+
+  register: (data) => request("/auth/register", { method: "POST", body: data }),
 
   me: async (token) => unwrap(await request("/auth/me", { token }), "user"),
 
@@ -30,13 +25,34 @@ const realApi = {
     unwrap(await request(`/products/${enc(code)}`, { token, signal }), "product"),
 
   createProduct: async (payload, token) =>
-    unwrap(await request("/products", { method: "POST", body: payload, token }), "product"),
+    unwrap(await request("/products", { method: "POST", body: payload, token, timeout: 30000 }), "product"),
 
   addEvent: async (code, payload, token) =>
-    unwrap(await request(`/products/${enc(code)}/events`, { method: "POST", body: payload, token }), "product"),
+    unwrap(await request(`/products/${enc(code)}/events`, { method: "POST", body: payload, token, timeout: 30000 }), "product"),
 
   verify: async (code, signal) => unwrap(await request(`/verify/${enc(code)}`, { signal }), "product"),
+
+  // Compellio Registry API (përmes backend-it)
+  anchorCompellio: async (code, token) =>
+    unwrap(await request(`/products/${enc(code)}/compellio`, { method: "POST", token, timeout: 30000 }), "product"),
+
+  verifyCompellio: (code, signal) => request(`/verify/${enc(code)}/compellio`, { signal, timeout: 30000 }),
+
+  compellioVersions: (code, signal) => request(`/verify/${enc(code)}/compellio/versions`, { signal, timeout: 30000 }),
 };
 
-export const api = USE_MOCK ? mockApi : realApi;
+// Në mënyrën demo (pa backend) Compellio nuk është i disponueshëm
+const mockCompellio = {
+  anchorCompellio: async () => {
+    throw new ApiError("Compellio Registry punon vetëm me backend-in real (VITE_USE_MOCK=false).", 503);
+  },
+  verifyCompellio: async () => {
+    throw new ApiError("Compellio Registry punon vetëm me backend-in real (VITE_USE_MOCK=false).", 503);
+  },
+  compellioVersions: async () => {
+    throw new ApiError("Compellio Registry punon vetëm me backend-in real (VITE_USE_MOCK=false).", 503);
+  },
+};
+
+export const api = USE_MOCK ? { ...mockApi, ...mockCompellio } : realApi;
 export { ApiError } from "./client";

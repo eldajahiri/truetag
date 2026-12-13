@@ -10,6 +10,7 @@ import { connectDB } from "./config/db.js";
 import User from "./models/User.js";
 import Product from "./models/Product.js";
 import { DEMO_VEHICLES } from "./data/demoVehicles.js";
+import { anchorAndSave } from "./routes/products.js";
 
 const BY = "admin@truetag.com";
 
@@ -29,6 +30,7 @@ async function seed() {
   }
 
   await Product.deleteMany({});
+  let compellioOk = true;
   for (const { events, ...info } of DEMO_VEHICLES) {
     const p = await Product.create({
       ...info,
@@ -44,6 +46,17 @@ async function seed() {
       })),
     });
     console.log(`🚗 ${p.brand} ${p.model} (${p.code}) → ${p.status}`);
+
+    // Çdo veturë regjistrohet edhe si TAR në Compellio Registry (nëse Docker-i është nisur)
+    if (compellioOk) {
+      try {
+        await anchorAndSave(p);
+        console.log(`   🔗 Compellio TAR: ${p.compellio.tarId}`);
+      } catch (err) {
+        compellioOk = false;
+        console.warn(`   ⚠️ Compellio u anashkalua: ${err.message}`);
+      }
+    }
   }
 
   console.log(`✅ U shtuan ${DEMO_VEHICLES.length} vetura demo.`);

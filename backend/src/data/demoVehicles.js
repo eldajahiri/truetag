@@ -27,6 +27,7 @@ export const DEMO_VEHICLES = [
       ["sold", "2023-05-06", "Prishtinë, Kosovë", "Pronari i dytë", { mileage: 118600 }],
       ["inspection", "2025-06-12", "Qendra e kontrollit teknik, Prishtinë", "Kaloi kontrollin teknik", { mileage: 139850 }],
       ["verified", "2025-06-12", "Prishtinë, Kosovë", "Historiku përputhet me librezën e servisit"],
+      ["inspection", "2026-06-10", "Qendra e kontrollit teknik, Prishtinë", "Kaloi kontrollin teknik", { mileage: 157300 }],
     ],
   },
 
@@ -139,6 +140,7 @@ export const DEMO_VEHICLES = [
       ["service", "2022-07-14", "Toyota Center Prishtinë", "Servis vjetor", { mileage: 23400 }],
       ["service", "2024-07-02", "Toyota Center Prishtinë", "Servis + baterisë hibride i kontrolluar", { mileage: 44100 }],
       ["inspection", "2025-07-08", "Qendra e kontrollit teknik, Prishtinë", "Kaloi kontrollin teknik", { mileage: 53900 }],
+      ["inspection", "2026-07-06", "Qendra e kontrollit teknik, Prishtinë", "Kaloi kontrollin teknik", { mileage: 63500 }],
     ],
   },
 
@@ -206,6 +208,7 @@ export const DEMO_VEHICLES = [
       ["service", "2024-05-02", "Peugeot Servis Prishtinë", "Servis vjetor", { mileage: 55200 }],
       ["service", "2025-05-06", "Peugeot Servis Prishtinë", "Servis vjetor", { mileage: 73800 }],
       ["verified", "2025-05-06", "Prishtinë, Kosovë", "Libreza e servisit e plotë"],
+      ["inspection", "2026-05-08", "Qendra e kontrollit teknik, Prishtinë", "Kaloi kontrollin teknik", { mileage: 92100 }],
     ],
   },
 

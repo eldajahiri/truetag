@@ -3,9 +3,34 @@ import Product from "../models/Product.js";
 import { requireAuth } from "../middleware/auth.js";
 import { HttpError } from "../utils/HttpError.js";
 import { firstError, hasErrors, normalizeCode, str, todayStr, validateEvent, validateProduct } from "../utils/validate.js";
+import { anchorProduct } from "../services/compellio.js";
 
 const router = Router();
 router.use(requireAuth); // të gjitha rrugët këtu kërkojnë kyçje
+
+/**
+ * Ruan gjendjen e veturës në Compellio Registry (version i ri i TAR-it).
+ * Përdorim updateOne pa "timestamps" që updatedAt të mos ndryshojë – kështu e dallojmë ndryshimin e fshehtë.
+ */
+export async function anchorAndSave(product) {
+  const compellio = await anchorProduct(product);
+  await Product.updateOne({ _id: product._id }, { $set: { compellio } }, { timestamps: false });
+  product.compellio = compellio;
+  return product;
+}
+
+/** Si më lart, por nëse Registry-ja s'është e arritshme, vetura ruhet prapë dhe kthehet një paralajmërim */
+async function tryAnchor(product) {
+  try {
+    await anchorAndSave(product);
+    return null;
+  } catch (err) {
+    console.warn("⚠️ Compellio:", err.message);
+    return err.message;
+  }
+}
+
+const withWarning = (product, warning) => ({ ...product.toJSON(), ...(warning ? { compellioWarning: warning } : {}) });
 
 export async function findByCode(code) {
   const product = await Product.findOne({ code: normalizeCode(code) });
@@ -86,7 +111,8 @@ router.post("/", async (req, res) => {
     createdBy: req.user.email,
     events,
   });
-  res.status(201).json(product);
+  const warning = await tryAnchor(product); // pasaporta krijohet edhe në Compellio Registry
+  res.status(201).json(withWarning(product, warning));
 });
 
 // POST /api/products/:code/events → shton ngjarje në historik
@@ -115,6 +141,14 @@ router.post("/:code/events", async (req, res) => {
     by: req.user.email,
   });
   await product.save(); // statusi rillogaritet automatikisht
+  const warning = await tryAnchor(product); // çdo ngjarje = version i ri në Compellio Registry
+  res.status(201).json(withWarning(product, warning));
+});
+
+// POST /api/products/:code/compellio → ruan (ose ripërpiqet të ruajë) veturën në Compellio Registry
+router.post("/:code/compellio", async (req, res) => {
+  const product = await findByCode(req.params.code);
+  await anchorAndSave(product);
   res.status(201).json(product);
 });
 

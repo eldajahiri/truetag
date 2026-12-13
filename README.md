@@ -1,112 +1,93 @@
-#  TrueTag – Gjurmimi dhe verifikimi i produkteve në blockchain
+# TrueTag – Digital Vehicle Passport
 
-**TrueTag** është një aplikacion web për regjistrimin, gjurmimin dhe verifikimin e historisë së produkteve – veturave, biçikletave, elektroshtëpiakeve dhe sendeve të tjera. Çdo produkt ka historikun e vet (prodhimi, importi, shitjet, servisimet, aksidentet, kilometrat, pronarët), ndërsa të dhënat kryesore ruhen edhe në **blockchain-in Polygon**, ku nuk mund të ndryshohen.
+**BlockJump Open Innovation Challenges 2026 · Challenge 2 – Digital Product Passports**
 
-Qëllimi: blerësi i një vetureje ose produkti të përdorur të mund të kontrollojë nëse historia është e vërtetë – p.sh. nëse **kilometrat janë kthyer mbrapsht**, sa **aksidente** ka pasur dhe sa **pronarë**.
+TrueTag is a **Digital Product Passport for used vehicles**. Authorized service centres, importers and
+inspection stations record a vehicle's **origin**, **lifecycle** (owners, services, accidents, repairs,
+inspections, imports) and **compliance** data (emission class, technical inspection validity).
+A buyer, the police or customs scan the QR code and get a passport they can trust:
 
- **Autore:** Elda Jahiri
+- an **A–F trust grade** with the reasons behind it
+- a **mileage chart** with automatic **odometer rollback detection**
+- VIN decoding (manufacturer country, model year)
+- a printable PDF report
+- **verification against the Compellio Registry and the blockchain**
 
----
+## How we use the Compellio Registry API
 
-##  Kërkesat e projektit
+Every vehicle is a **TAR (Tokenized Asset Record)** in the Compellio Registry.
 
-- [x] GitHub dhe inicializimi i Git
-- [x] Backend dhe databazë me **MongoDB**
-- [x] Frontend me **React + Tailwind CSS + Vite**
-- [x] Komunikimi me blockchain përmes **viem**
-- [x] **ABI** e smart contract-it për komunikim me blockchain
-- [x] **Polygon** (smart contract i vendosur në Polygon Amoy Testnet; i gatshëm për Mainnet)
-
----
-
-##  Smart contract-i
-
-| | |
+| Action in TrueTag | Registry API call |
 |---|---|
-| **Rrjeti** | Polygon Amoy Testnet (Chain ID `80002`) |
-| **Adresa e kontratës** | [`0x0aC6CcEafa68c6ffc9ed9C2F27AC37a6ccA042d8`](https://amoy.polygonscan.com/address/0x0aC6CcEafa68c6ffc9ed9C2F27AC37a6ccA042d8) |
-| **Transaksioni i parë (registerProduct)** | [`0x2508a9e4…4191608`](https://amoy.polygonscan.com/tx/0x2508a9e4900a63aef07af0e49e0a226185c964a2ec7f0cb793f86c4144191608) |
-| **Gjuha** | Solidity `^0.8.24` |
-| **Kodi** | [`contracts/TrueTag.sol`](contracts/TrueTag.sol) |
-| **ABI** | [`frontend/src/lib/truetagAbi.js`](frontend/src/lib/truetagAbi.js) |
+| Register a vehicle → passport v1 | `POST /api/v1/TAR` (JCS-canonical JSON, schema `truetag.vehicle-passport.v2`) |
+| Every new event (service, accident, inspection…) → new passport version | `PUT /api/v1/TAR/{id}` |
+| Public verification page | `GET /api/v1/TAR/{id}` + `totalVersions()` / `getChecksum()` read directly from the TAR contract |
+| Passport version history | `GET /api/v1/TAR/version/{id}:{n}` for every version, each compared with its on-chain checksum |
 
-### Funksionet e kontratës
+Verification is three-way: **database ↔ Registry ↔ blockchain**. TrueTag recomputes the SHA-256 of the
+JCS-canonical (RFC 8785) passport and compares it with the checksum stored in the TAR contract.
+If anyone edits the history in the database (for example lowers the mileage), the passport shows
+**"Data has been changed"**.
 
-| Funksioni | Lloji | Përshkrimi |
-|---|---|---|
-| `registerProduct(code, name, origin, status)` | shkrim (kërkon gas) | Regjistron një produkt të ri. I njëjti kod nuk mund të regjistrohet dy herë. |
-| `updateStatus(code, status)` | shkrim (kërkon gas) | Ndryshon statusin – vetëm ai që e regjistroi ose pronari i kontratës. |
-| `getProduct(code)` | lexim (falas) | Kthen emrin, origjinën, statusin, adresën regjistruese dhe kohën. |
-| `owner()`, `totalProducts()` | lexim (falas) | Pronari i kontratës dhe numri i produkteve. |
+The code is in `backend/src/services/compellio.js`.
 
-Statuset: `0 = I regjistruar`, `1 = Verifikuar`, `2 = I dyshimtë`.
-Eventet: `ProductRegistered`, `StatusUpdated`.
+## Tech stack
 
----
+- **Frontend:** React 19, Vite, Tailwind CSS v4, viem
+- **Backend:** Node.js, Express, MongoDB (Mongoose)
+- **Compellio Registry:** DCAP.Web (`ghcr.io/compellio/dcap-web`) + local chain (Anvil) + Otterscan explorer
+- **Extra:** `TrueTagV2` smart contract on Polygon Amoy (authorized issuers, on-chain mileage-rollback check)
 
-##  Arkitektura
+## Run it locally
+
+Requirements: Node.js 20+, Docker Desktop, a MongoDB database (MongoDB Atlas free tier works).
+
+```bash
+# 1. Compellio Registry + local chain + explorer
+docker compose up -d
+#    Registry Swagger → http://localhost:6060/swagger
+#    Explorer         → http://localhost:5100
+
+# 2. Backend
+cd backend
+cp .env.example .env          # fill in MONGODB_URI and JWT_SECRET
+npm install
+npm run seed                  # 10 demo vehicles, each registered as a TAR in the Compellio Registry
+npm run dev                   # http://localhost:5000/api
+
+# 3. Frontend (new terminal)
+cd frontend
+cp .env.example .env
+npm install
+npm run dev                   # http://localhost:5173
+```
+
+Demo login: `admin@truetag.com` / `Truetag123`
+
+### Demo vehicles
+
+| Vehicle | What it shows |
+|---|---|
+| VW Golf 7 | Clean, verified history, valid inspection |
+| BMW 320d | **Odometer rollback** 187,300 → 89,500 km at import + severe accident |
+| Mercedes C 220d | Rollback of ~93,500 km after import from Switzerland |
+| Opel Astra K | Small rollback (132,400 → 128,900 km) – also detected |
+| Renault Clio IV | Total loss in Italy, rebuilt and imported |
+| Škoda Octavia | New car from the dealer |
+| Audi, Toyota, Peugeot, Ford | Different owners, services, accidents and inspection states |
+
+## Project structure
 
 ```
- ┌──────────────────────┐    fetch /api     ┌──────────────────────┐     Mongoose     ┌──────────────┐
- │  Frontend            │ ────────────────► │  Backend             │ ───────────────► │  MongoDB     │
- │  React + Vite +      │ ◄──────────────── │  Node.js + Express   │ ◄─────────────── │  Atlas       │
- │  Tailwind            │    JSON + JWT     │  (REST API)          │                  └──────────────┘
- └──────────┬───────────┘                   └──────────────────────┘
-            │ viem + ABI
-            ▼
- ┌──────────────────────┐
- │  MetaMask  ──►  Smart contract TrueTag në Polygon     │
- └──────────────────────┘
+truetag/
+├── docker-compose.yml        # Compellio Registry + Anvil + explorer
+├── backend/                  # Express API, MongoDB, Compellio integration
+│   └── src/services/compellio.js
+└── frontend/                 # React app (dashboard, public passport, PDF report)
 ```
 
-- **MongoDB** ruan të gjitha të dhënat e detajuara (përdoruesit, produktet, historikun e plotë).
-- **Blockchain** ruan "gjurmën" e pandryshueshme të produktit (kodi, emri, origjina, statusi). Butoni **"Verifiko në Polygon"** i krahason të dhënat e databazës me ato në kontratë.
+## Team
 
----
-
-##  Funksionalitetet
-
-**Përdoruesit**
-- Regjistrim (emri, mbiemri, email, fjalëkalimi, konfirmimi) dhe kyçje me **JWT**
-- Validim i plotë me mesazh gabimi nën secilën fushë (min. 8 shenja, shkronjë e madhe, numër, simbol; fjalëkalimet duhet të përputhen)
-- Tregues i fortësisë së fjalëkalimit
-
-**Produktet**
-- Kategoritë: vetura, biçikleta, elektroshtëpiake, të tjera
-- Kodi: **VIN** (17 shenja, pa I/O/Q) për vetura, **numër serik** për të tjerat
-- Gjendja: e re / e përdorur, kilometrat, numri i pronarëve, aksidentet
-- Kërkim dhe filtrim sipas kategorisë dhe statusit
-- Faqja e detajeve me historik në formë **timeline**
-- **Kod QR** për çdo produkt dhe faqe publike verifikimi
-
-**Historiku dhe analiza**
-- Ngjarje: prodhim, import, shitje/ndërrim pronari, servis, kontroll teknik, aksident, riparim, verifikim
-- Zbulimi automatik i **kthimit të kilometrave** (rollback) → produkti shënohet "I dyshimtë"
-- Statuset me ngjyra: 🔵 I regjistruar · 🟢 Verifikuar · 🔴 I dyshimtë
-
-**Blockchain**
-- Lidhja e portofolit **MetaMask**
-- Regjistrimi i produktit në smart contract
-- Verifikimi i të dhënave nga kontrata (pa portofol)
-- Përditësimi i statusit në zinxhir
-- Linku i transaksionit në Polygonscan
-- Mënyrë **simulimi** kur nuk ka adresë kontrate (për demo)
-
-**Të tjera**
-- Dizajn **responsive** (funksionon edhe në telefon)
-- Të gjitha kërkesat `fetch` kontrollojnë `res.ok` dhe tregojnë mesazhe gabimi **në shqip**
-- Njoftime (toast), faqe 404, ErrorBoundary
-
----
-
-##  Teknologjitë
-
-| Pjesa | Teknologjitë |
-|---|---|
-| Frontend | React 19, Vite 6, Tailwind CSS v4, React Router 7, lucide-react, qrcode.react |
-| Backend | Node.js, Express 5, Mongoose 8, bcryptjs, jsonwebtoken, cors, dotenv |
-| Databaza | MongoDB Atlas |
-| Blockchain | Solidity, Remix IDE, viem, MetaMask, Polygon Amoy |
-
----
-
+- **Elda Jahiri** 
+- **Anduena Shala** 
+- **Rinesa Kamberi**

@@ -8,6 +8,7 @@ import Timeline from "../components/Timeline";
 import HistorySummary from "../components/HistorySummary";
 import QrCard from "../components/QrCard";
 import BlockchainPanel from "../components/BlockchainPanel";
+import CompellioPanel from "../components/CompellioPanel";
 import TrustScore from "../components/TrustScore";
 import MileageChart from "../components/MileageChart";
 import VehicleSpecs from "../components/VehicleSpecs";
@@ -63,6 +64,7 @@ function AddEventForm({ product, onAdded }) {
         token
       );
       toast.success("U shtua në historik", `${EVENT_TYPES[values.type].label} · ${values.location.trim()}`);
+      if (updated.compellioWarning) toast.warning("Nuk u ruajt në Compellio", updated.compellioWarning);
       onAdded(updated);
     } catch (err) {
       setServerError(err.message);
@@ -248,7 +250,9 @@ export default function ProductDetails() {
                   <Car className="size-7" />
                 </span>
                 <div className="min-w-0">
-                  <p className="text-sm font-medium text-slate-500">Veturë · {product.year}</p>
+                  <p className="text-sm font-medium text-slate-500">
+                    Veturë · {product.year}
+                  </p>
                   <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                     {product.brand} {product.model}
                   </h1>
@@ -331,6 +335,7 @@ export default function ProductDetails() {
 
             <div className="space-y-6">
               <QrCard code={product.code} />
+              <CompellioPanel product={product} onUpdated={(updated) => setState((s) => ({ ...s, product: updated }))} />
               <BlockchainPanel product={product} />
             </div>
           </div>

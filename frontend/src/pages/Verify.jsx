@@ -7,6 +7,7 @@ import StatusBadge from "../components/StatusBadge";
 import Timeline from "../components/Timeline";
 import HistorySummary from "../components/HistorySummary";
 import BlockchainPanel from "../components/BlockchainPanel";
+import CompellioPanel from "../components/CompellioPanel";
 import TrustScore from "../components/TrustScore";
 import MileageChart from "../components/MileageChart";
 import VehicleSpecs from "../components/VehicleSpecs";
@@ -179,7 +180,10 @@ export default function Verify() {
               <h2 className="mb-5 text-lg font-bold">Historiku i plotë</h2>
               <Timeline product={product} showAuthor={false} />
             </section>
-            <BlockchainPanel product={product} allowRegister={false} />
+            <div className="space-y-6">
+              <CompellioPanel product={product} allowAnchor={false} />
+              <BlockchainPanel product={product} allowRegister={false} />
+            </div>
           </div>
         </div>
       )}
