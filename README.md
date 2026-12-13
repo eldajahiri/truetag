@@ -48,6 +48,13 @@ docker compose up -d
 #    Registry Swagger → http://localhost:6060/swagger
 #    Explorer         → http://localhost:5100
 
+# 1. Compellio Registry + local chain + explorer
+docker compose up -d
+#    Registry Swagger → http://localhost:6060/swagger
+#    Explorer         → http://localhost:5100
+#    Note: we expose the Registry on port 6060 (instead of 8080 from the Getting Started guide)
+#    so it does not clash with a Registry you may already be running.
+
 # 2. Backend
 cd backend
 cp .env.example .env          # fill in MONGODB_URI and JWT_SECRET
