@@ -88,6 +88,8 @@ truetag/
 
 ## Team
 
-- **Elda Jahiri** 
-- **Anduena Shala** 
-- **Rinesa Kamberi**
+- **Elda Jahiri** – full-stack development, smart contract
+- **Anduena Shala** – Compellio Registry integration, testing
+- **Rinesa Kamberi** – frontend development, demo video, report
+
+Faculty of Electrical and Computer Engineering (FIEK), University of Prishtina
